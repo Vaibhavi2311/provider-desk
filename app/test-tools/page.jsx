@@ -1,0 +1,2 @@
+import Tools from '../../components/Tools';
+export default function Page(){return <><div className="eyebrow">EVALUATION WORKSPACE</div><h1>Test tools</h1><p className="intro">Generate enquiries and inspect allocation and delivery activity in your local environment.</p><Tools/></>}

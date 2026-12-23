@@ -1,0 +1,20 @@
+{
+  "name": "provider-lead-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:setup": "node scripts/setup.mjs",
+    "demo": "node scripts/demo.mjs",
+    "test": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "pg": "^8.16.0"
+  }
+}

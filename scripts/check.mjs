@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+if (existsSync('.env')) process.loadEnvFile('.env');
+if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL to a separate empty database.');
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+const { pool } = await import('../lib/db.js');
+const { createLead, dashboard, deliverNotifications } = await import('../lib/leads.js');
+const { subscribe, recordDemoOutcome } = await import('../lib/payments.js');
+try {
+  const existing = await pool.query("SELECT to_regclass('public.leads') AS name");
+  if (existing.rows[0].name) throw new Error('Use a fresh empty test database.');
+  await pool.query(readFileSync(new URL('../db/schema.sql', import.meta.url),'utf8'));
+  const input = i => ({customerName:'Test '+i,mobile:String(8000000000+i),city:'Pune',serviceId:1,description:'Test request'});
+  const results = await Promise.all(Array.from({length:20},(_,i)=>createLead(input(i))));
+  assert.equal(results.filter(r=>r.status==='allocated').length,10);
+  assert.equal(results.filter(r=>r.status==='pending').length,10);
+  assert(results.filter(r=>r.status==='allocated').every(r=>r.providers.length===3 && r.providers.includes(1)));
+  await assert.rejects(()=>createLead(input(0)),e=>e.status===409);
+  const cross = await createLead({...input(0),serviceId:2});
+  assert.equal(cross.status,'allocated');
+  const view = await dashboard();
+  assert(view.providers.every(p=>p.used<=p.monthly_quota));
+  await deliverNotifications(true);
+  const retried = await deliverNotifications();
+  assert(retried.attempted>0);
+  const payment = await subscribe(1);
+  assert.equal((await recordDemoOutcome(payment.id,'test-event','succeeded')).duplicate,false);
+  assert.equal((await recordDemoOutcome(payment.id,'test-event','succeeded')).duplicate,true);
+  console.log('Integration checks passed.');
+} finally { await pool.end(); }
